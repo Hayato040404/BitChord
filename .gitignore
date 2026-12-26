@@ -50,3 +50,6 @@ AGENTS.md
 
 # Claude Code session files (launch configs, worktrees)
 .claude/
+
+# Local research notes (not part of the app; keep claim/account details out of git)
+/research/

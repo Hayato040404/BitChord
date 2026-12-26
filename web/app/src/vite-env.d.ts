@@ -7,6 +7,8 @@ interface ImportMetaEnv {
   readonly VITE_EXTENSION_FIREFOX_URL?: string;
   readonly VITE_EXTENSION_MANIFEST_URL?: string;
   readonly VITE_PARTY_SERVER_URL?: string;
+  readonly VITE_RELAY_BASE_URL?: string;
+  readonly VITE_HEAVY_ASSET_BASE?: string;
 }
 
 interface ImportMeta {

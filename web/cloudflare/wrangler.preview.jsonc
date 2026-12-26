@@ -1,0 +1,15 @@
+{
+  // Same Worker and relay as wrangler.jsonc, but serving app/dist-lean: the
+  // build without the three files over 5 MiB, proxied through /heavy/ to the
+  // Render static build.  Use this with `--temporary`, or on any account
+  // whose Static Assets limit is below 25 MiB per file.
+  "name": "bitchord",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "../app/dist-lean",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/health", "/heavy/*"]
+  }
+}

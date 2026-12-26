@@ -1,0 +1,19 @@
+{
+  // One Worker serves both the static player and its relay. Build the app
+  // with VITE_RELAY_BASE_URL empty and VITE_PARTY_SERVER_URL set, then:
+  //
+  //   corepack pnpm --dir web/app build
+  //   npx wrangler deploy --config web/cloudflare/wrangler.jsonc
+  //
+  // With no Cloudflare login, `--temporary` provisions a preview account and
+  // prints a claim URL; claim it within the window to keep the deployment.
+  "name": "bitchord",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "../app/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/health", "/heavy/*"]
+  }
+}

@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-lean/
 .output/
 .wxt/
 *.tsbuildinfo
@@ -7,3 +8,4 @@ dist/
 
 # Built extension zips (web/extension: pnpm package)
 app/public/downloads/
+

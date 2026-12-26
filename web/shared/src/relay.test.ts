@@ -118,6 +118,68 @@ describe('relayInnertube', () => {
     }
   });
 
+  it('sends a www.youtube.com InnerTube call to the Music host, with that Origin', async () => {
+    const original = globalThis.fetch;
+    let seen: { url: string; init: RequestInit } | null = null;
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      seen = { url: String(url), init };
+      return new Response('{"ok":true}', { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+    try {
+      await relayInnertube(
+        call(yt('https://www.youtube.com/youtubei/v1/search?prettyPrint=false'), {
+          method: 'POST',
+          body: '{}',
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+      expect(new URL(seen!.url).hostname).toBe('music.youtube.com');
+      expect(new URL(seen!.url).pathname).toBe('/youtubei/v1/search');
+      const headers = new Headers(seen!.init.headers);
+      expect(headers.get('origin')).toBe('https://music.youtube.com');
+      expect(headers.get('x-origin')).toBe('https://music.youtube.com');
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
+  it('mints a fresh anonymous visitor and puts it in the request context', async () => {
+    const original = globalThis.fetch;
+    const calls: { url: string; body: string }[] = [];
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      const body = typeof init.body === 'string' ? init.body : new TextDecoder().decode(init.body as ArrayBuffer);
+      calls.push({ url: String(url), body });
+      if (String(url).includes('FEmusic_moods_and_genres') || String(url).includes('/browse')) {
+        return new Response(JSON.stringify({ responseContext: { visitorData: 'fresh-visitor' } }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      return new Response('{"ok":true}', { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+    try {
+      const response = await relayInnertube(
+        call(yt('https://www.youtube.com/youtubei/v1/search?prettyPrint=false'), {
+          method: 'POST',
+          body: JSON.stringify({
+            query: 'radiohead',
+            context: { client: { clientName: 'WEB_REMIX', visitorData: 'stale-visitor' } },
+          }),
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+      expect(response.status).toBe(200);
+      const visitorCall = calls.find((c) => c.body.includes('FEmusic_moods_and_genres'));
+      expect(visitorCall).toBeDefined();
+      const sent = calls.find((c) => c.body.includes('"query":"radiohead"'));
+      expect(sent).toBeDefined();
+      const parsed = JSON.parse(sent!.body) as { context: { client: { visitorData: string } } };
+      expect(parsed.context.client.visitorData).toBe('fresh-visitor');
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
   it('adds the session and forbids caching a signed answer', async () => {
     const original = globalThis.fetch;
     let headers = new Headers();

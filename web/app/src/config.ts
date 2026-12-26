@@ -4,6 +4,19 @@
 // subpath deployment (GitHub Pages serves /BitChord/).
 const asset = (path: string) => `${import.meta.env.BASE_URL}${path.replace(/^\//, '')}`;
 
+/** A path prefix for assets too large for a static-asset host's file limit, e.g. `/heavy/`. */
+const heavyBase = (import.meta.env.VITE_HEAVY_ASSET_BASE ?? '').trim().replace(/\/?$/, '/');
+
+/**
+ * A URL under the optional heavy-asset prefix. Empty means the site's own
+ * `base`; `/heavy/` sends the request through a same-origin proxy; an
+ * absolute `https://` base names another static host.
+ */
+export function heavyAsset(url: string): string {
+  if (!heavyBase) return url;
+  return `${heavyBase}${url.replace(/^(?:https?:\/\/[^/]+)?\/+/, '')}`;
+}
+
 export const config = {
   /** Pinned in development by the manifest `key` (web/extension/wxt.config.ts). */
   chromiumExtensionId: import.meta.env.VITE_EXTENSION_ID_CHROMIUM || DEV_EXTENSION_ID,

@@ -144,6 +144,127 @@ function isYouTubeHost(host: string): boolean {
   return YOUTUBE_HOSTS.has(host);
 }
 
+/**
+ * A fresh anonymous visitorData, minted by a tiny `browse` on the Music host.
+ * This is the relay's own cure for YouTube's bot check: a visitor created by
+ * `/sw.js_data` and then reused across a phone's requests (or cached in
+ * YouTube.js's IndexedDB) is what gets `LOGIN_REQUIRED: Sign in to confirm
+ * you're not a bot` when the egress is a datacenter address. A visitor minted
+ * moments ago on the same egress is accepted. It is cached briefly so a
+ * page's search + player + browse share one; on a 403 or bot-check answer the
+ * cache is dropped and a new one is fetched.
+ */
+const VISITOR_TTL_MS = 45_000;
+let visitorCache: { value: string; at: number } | null = null;
+
+async function freshVisitorData(force = false): Promise<string | null> {
+  if (!force && visitorCache && Date.now() - visitorCache.at < VISITOR_TTL_MS) return visitorCache.value;
+  const body = JSON.stringify({
+    context: {
+      client: { clientName: 'WEB_REMIX', clientVersion: '1.20261213.16.00', hl: 'en', gl: 'US' },
+    },
+    browseId: 'FEmusic_moods_and_genres',
+  });
+  try {
+    const response = await fetchWithRetry(
+      (signal) =>
+        fetch('https://music.youtube.com/youtubei/v1/browse?prettyPrint=false&alt=json', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            origin: 'https://music.youtube.com',
+            referer: 'https://music.youtube.com/',
+            'x-origin': 'https://music.youtube.com',
+            'user-agent': CHROME_UA,
+            'accept-language': 'en-US,en;q=0.9',
+          },
+          body,
+          signal,
+        }),
+      2,
+      2500,
+    );
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => {});
+      return visitorCache?.value ?? null;
+    }
+    const json = (await response.json()) as { responseContext?: { visitorData?: string } };
+    const value = json.responseContext?.visitorData;
+    if (value) visitorCache = { value, at: Date.now() };
+    return value ?? visitorCache?.value ?? null;
+  } catch {
+    return visitorCache?.value ?? null;
+  }
+}
+
+/** Why a player response is a bot check, not the track being unavailable. */
+function botChecked(text: string): boolean {
+  try {
+    const json = JSON.parse(text) as { playabilityStatus?: { status?: string; reason?: string } };
+    const status = (json.playabilityStatus?.status ?? '').toUpperCase();
+    const reason = (json.playabilityStatus?.reason ?? '').toLowerCase();
+    return status === 'LOGIN_REQUIRED' || reason.includes('not a bot') || reason.includes('page needs to be reloaded');
+  } catch {
+    return false;
+  }
+}
+
+type JsonObject = Record<string, unknown>;
+
+/** The client context of an InnerTube POST body, if it is JSON with one. */
+function innerTubeClient(parsed: JsonObject): JsonObject | null {
+  const context = parsed.context as JsonObject | undefined;
+  const client = context?.client as JsonObject | undefined;
+  return client && typeof client === 'object' ? client : null;
+}
+
+/**
+ * YouTube's own Music web app sends its `WEB_REMIX` InnerTube calls to
+ * `music.youtube.com`, with that Origin.  YouTube.js happens to build every
+ * endpoint against `www.youtube.com`; a residential browser survives that
+ * because the extension rewrites the Origin, but a datacenter egress is
+ * refused far more often (Google answers `403 Sorry...`).  The same call to
+ * the Music host is what the real client sends, so it is what the relay asks.
+ * The session bootstrap (`/sw.js_data`) and player script are not `/youtubei/`
+ * and stay on `www.youtube.com`.
+ */
+function musicHost(url: URL): URL {
+  if (url.hostname !== 'www.youtube.com' || !url.pathname.startsWith('/youtubei/')) return url;
+  const rewritten = new URL(url);
+  rewritten.hostname = 'music.youtube.com';
+  return rewritten;
+}
+
+/**
+ * YouTube answers a datacenter egress with 403 "Sorry..." some of the time
+ * (Cloudflare Workers use a pool of egress addresses; some are cleaner than
+ * others).  A retry is a new connection and, on Workers, often a different
+ * egress.  Every attempt is bounded: a bot-check page can hang for seconds.
+ */
+async function fetchWithRetry(
+  makeFetch: (signal: AbortSignal) => Promise<Response>,
+  attempts = 2,
+  timeoutMs = 8_000,
+): Promise<Response> {
+  let last: Response | undefined;
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await makeFetch(controller.signal);
+      clearTimeout(timer);
+      if (response.status !== 403 && response.status !== 429 && response.status < 500) return response;
+      last = response;
+      if (attempt < attempts - 1) await response.body?.cancel().catch(() => {});
+    } catch (error) {
+      clearTimeout(timer);
+      if (attempt === attempts - 1) throw error;
+    }
+    if (attempt < attempts - 1) await new Promise((resolve) => setTimeout(resolve, 150 * (attempt + 1)));
+  }
+  return last!;
+}
+
 function parseTarget(raw: string, allowed: (host: string) => boolean): URL {
   let url: URL;
   try {
@@ -199,21 +320,76 @@ export function sessionFrom(headers: Headers): RelaySession | null {
  * request), and the answer comes back with its content type and status.
  */
 export async function relayInnertube(request: Request): Promise<Response> {
-  const url = parseTarget(new URL(request.url).searchParams.get('url') ?? '', isYouTubeHost);
+  const target = parseTarget(new URL(request.url).searchParams.get('url') ?? '', isYouTubeHost);
   const session = sessionFrom(request.headers);
   const body = request.method === 'GET' || request.method === 'HEAD' ? undefined : await request.arrayBuffer();
-  const upstream = await fetch(url, {
-    method: request.method,
-    headers: innertubeHeaders(url, request.headers, session),
-    body: body && body.byteLength ? body : undefined,
-    redirect: 'follow',
-  });
-  const headers = new Headers(CORS);
-  headers.set('content-type', upstream.headers.get('content-type') ?? 'application/json');
-  // InnerTube answers vary by Origin; say so, and let no cache hold a signed answer.
-  headers.set('vary', 'Origin');
-  headers.set('cache-control', session ? 'no-store' : 'public, max-age=60');
-  return new Response(upstream.body, { status: upstream.status, headers });
+  const url = musicHost(target);
+  const isPlayer = url.pathname === '/youtubei/v1/player';
+
+  // Parse the JSON body once so a fresh visitor can be put in the context.
+  // Signed requests keep the session's own visitor: the account's cookies
+  // are the identity, and its visitorData may be bound to that session.
+  let parsed: JsonObject | null = null;
+  if (!session && body && body.byteLength) {
+    try {
+      const candidate = JSON.parse(new TextDecoder().decode(body)) as JsonObject;
+      if (innerTubeClient(candidate)) parsed = candidate;
+    } catch {
+      /* not JSON: pass it through unread */
+    }
+  }
+  const encode = (): ArrayBuffer | undefined => {
+    if (!parsed) return body;
+    return new TextEncoder().encode(JSON.stringify(parsed)).buffer as ArrayBuffer;
+  };
+
+  const answer = (upstream: Response, text?: string): Response => {
+    const headers = new Headers(CORS);
+    headers.set('content-type', upstream.headers.get('content-type') ?? 'application/json');
+    // InnerTube answers vary by Origin; say so, and let no cache hold a signed answer.
+    headers.set('vary', 'Origin');
+    headers.set('cache-control', session ? 'no-store' : 'public, max-age=60');
+    return new Response(text ?? upstream.body, { status: upstream.status, headers });
+  };
+
+  let visitor: string | null = parsed ? await freshVisitorData() : null;
+  let last: Response | null = null;
+  for (let round = 0; round < 3; round++) {
+    if (parsed && visitor) {
+      const client = innerTubeClient(parsed);
+      if (client) client.visitorData = visitor;
+    }
+    const upstream = await fetchWithRetry(
+      (signal) =>
+        fetch(url, {
+          method: request.method,
+          headers: innertubeHeaders(url, request.headers, session),
+          body: encode(),
+          redirect: 'follow',
+          signal,
+        }),
+      1,
+      3500,
+    );
+    last = upstream;
+    // A 403 from InnerTube is the bot wall; a new visitor is the way through.
+    if (upstream.status === 403 && parsed && round < 2) {
+      await upstream.body?.cancel().catch(() => {});
+      visitor = await freshVisitorData(true);
+      if (visitor) continue;
+      return answer(upstream);
+    }
+    if (isPlayer && upstream.ok && parsed) {
+      const text = await upstream.text();
+      if (botChecked(text) && round < 2) {
+        visitor = await freshVisitorData(true);
+        if (visitor) continue;
+      }
+      return answer(upstream, text);
+    }
+    return answer(upstream);
+  }
+  return answer(last!);
 }
 
 /**
@@ -226,16 +402,19 @@ export async function relayMedia(request: Request): Promise<Response> {
   const target = new URL(request.url).searchParams.get('url') ?? '';
   const url = parseTarget(target, (host) => MEDIA_HOST.test(host));
   const range = request.headers.get('range');
-  const upstream = await fetch(url, {
-    method: request.method === 'HEAD' ? 'HEAD' : 'GET',
-    headers: {
-      ...(range && { range }),
-      // A media URL minted for VISIONOS is refused with a YouTube Origin
-      // (web/docs/youtube-playback.md); nothing at all is what plays.
-      'user-agent': CHROME_UA,
-    },
-    redirect: 'follow',
-  });
+  const upstream = await fetchWithRetry((signal) =>
+    fetch(url, {
+      method: request.method === 'HEAD' ? 'HEAD' : 'GET',
+      headers: {
+        ...(range && { range }),
+        // A media URL minted for VISIONOS is refused with a YouTube Origin
+        // (web/docs/youtube-playback.md); nothing at all is what plays.
+        'user-agent': CHROME_UA,
+      },
+      redirect: 'follow',
+      signal,
+    }),
+  );
   const isPlaylist =
     HLS_CONTENT_TYPE.test(upstream.headers.get('content-type') ?? '') || url.pathname.endsWith('.m3u8');
   if (isPlaylist && upstream.ok) {

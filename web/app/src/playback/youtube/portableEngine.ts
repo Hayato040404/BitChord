@@ -24,8 +24,17 @@ import type { LoadedTrack, PlaybackEngine, StreamStats, VideoStream } from './en
  * which is what the phone's audio-first player shows anyway.
  */
 
-/** The clients that answer with direct media URLs and need no integrity token. */
-const PORTABLE_CLIENTS = ['IOS', 'VISIONOS', 'ANDROID_VR'] as const;
+/**
+ * The clients that answer with direct media URLs and need no integrity token.
+ * YTMUSIC (WEB_REMIX) is the fallback for a datacenter relay: the relay sends
+ * it from `music.youtube.com` with YouTube Music's own Origin, so the web
+ * client answers `OK` instead of "The page needs to be reloaded"; its formats
+ * are `signatureCipher` URLs, which `decipher` resolves with the player script
+ * as usual. IOS/VISIONOS/ANDROID_VR are tried first because their URLs need no
+ * signature and their responses are what a phone would get; when one is
+ * bot-gated, WEB_REMIX still plays the track.
+ */
+const PORTABLE_CLIENTS = ['IOS', 'VISIONOS', 'ANDROID_VR', 'YTMUSIC'] as const;
 type PortableClient = (typeof PORTABLE_CLIENTS)[number];
 
 /** What each client presents; the phone's own clients, so YouTube answers as it would to them. */
@@ -55,6 +64,12 @@ const CLIENT_CONTEXT: Record<PortableClient, Record<string, unknown>> = {
     androidSdkVersion: 32,
     deviceMake: 'Oculus',
     deviceModel: 'Quest 3',
+  },
+  YTMUSIC: {
+    clientName: 'WEB_REMIX',
+    clientVersion: '1.20250219.01.00',
+    hl: 'en',
+    gl: 'US',
   },
 };
 
@@ -414,7 +429,7 @@ export class PortableEngine implements PlaybackEngine {
 /** Why a playability status is about the track rather than the client, in words the player can show. */
 function permanentReason(reason: string): string | null {
   const text = reason.toLowerCase();
-  if (/confirm your age|age-restricted|inappropriate for some users|sign in to confirm/.test(text)) {
+  if (/confirm your age|age-restricted|inappropriate for some users/.test(text)) {
     return 'This track is age-restricted. Import a YouTube session file from a signed-in browser to play it.';
   }
   if (/country|region/.test(text)) return 'This track isn’t available in your country';

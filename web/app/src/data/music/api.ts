@@ -3,6 +3,7 @@ import type { Candidate } from '@/playback/queue/builder';
 import { getInnertube, getMusicClient, getSignedInnertube } from '@/playback/youtube/innertube';
 import { isExactArtistMatch, normalizedArtistName } from '@/lib/artistCredits';
 import { LIBRARY_SECTIONS, LIKED_MUSIC_PLAYLIST, type LibrarySection } from './library';
+import { parseSearchHtml } from './htmlSearch';
 import {
   mapAlbum,
   mapArtist,
@@ -78,9 +79,29 @@ export async function fetchCategories(): Promise<CategoryGroup[]> {
   return mapCategories(response.data);
 }
 
+/** The Music search page, read through the relay: the fallback when InnerTube's search is bot-walled. */
+async function searchHtml(query: string): Promise<SearchResults> {
+  const { relayUrl } = await import('@/portable/relay');
+  // The public results page carries `ytInitialData` with the official audio and
+  // video rows (the Music page sometimes omits the track being searched for).
+  const response = await fetch(relayUrl('/api/yt', { url: `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}` }), {
+    headers: { accept: 'text/html' },
+  });
+  if (!response.ok) throw new Error(`Search page HTTP ${response.status}`);
+  return parseSearchHtml(await response.text());
+}
+
 export async function fetchSearch(query: string): Promise<SearchResults> {
-  const yt = await getMusicClient();
-  return mapSearch(await yt.music.search(query));
+  try {
+    const yt = await getMusicClient();
+    return mapSearch(await yt.music.search(query));
+  } catch (error) {
+    // A datacenter relay gets the InnerTube search call bot-walled; the
+    // Music search page is served reliably, so read that instead.
+    const fallback = await searchHtml(query).catch(() => null);
+    if (fallback && (fallback.top.length || fallback.songs.length || fallback.videos.length)) return fallback;
+    throw error;
+  }
 }
 
 /** YouTube Music's Songs shelf for [query]: what an import or a match is chosen from. */

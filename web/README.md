@@ -46,6 +46,17 @@ Self-host the relay elsewhere:
 node web/relay/server.mjs --port 8787     # then set VITE_RELAY_BASE_URL=http://host:8787
 ```
 
+## Standalone: no PC at all
+
+The app and its relay can run as one Cloudflare Worker, with no machine at home
+and no tunnel: **<https://bitchord.luminous-pantydraco-d01.workers.dev>**.
+Open it on the phone and add it to the home screen. The Worker serves the
+static build, `/api/yt`, `/api/media`, `/api/lyrics` and the Automix models from
+the same origin. See [`docs/standalone-mobile.md`](docs/standalone-mobile.md)
+for the architecture, the Cloudflare-egress caveats (search falls back to the
+YouTube results page; some egress windows bot-check playback), how to redeploy,
+and the other methods that were tested.
+
 ## On a phone, from your own machine
 
 ```bash
