@@ -97,7 +97,10 @@ export function AppShell() {
           data-with-player={hasTrack || undefined}
         >
           {/* Clears the floating pill (desktop) or the bottom chrome (phone). */}
-          <div className="min-h-full pb-[calc(var(--player-pill-height)+var(--player-bottom-offset)+40px)] data-with-player:max-md:pb-(--mobile-bottom-chrome-with-player) max-md:pb-(--mobile-bottom-chrome)">
+          <div
+            data-with-player={hasTrack || undefined}
+            className="min-h-full pb-[calc(var(--player-pill-height)+var(--player-bottom-offset)+40px)] max-md:pb-(--mobile-bottom-chrome) data-with-player:max-md:pb-(--mobile-bottom-chrome-with-player)"
+          >
             <Outlet />
           </div>
         </main>

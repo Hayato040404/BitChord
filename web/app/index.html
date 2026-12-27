@@ -12,13 +12,24 @@
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1f1f1f" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
     <title>BitChord</title>
+    <script>
+      // Apple devices keep Apple Music's own SF Pro; everywhere else uses Inter,
+      // the closest open face to it. Set before the stylesheet so the type tokens
+      // resolve to the right family on the first paint.
+      if (/Mac|iPhone|iPad|iPod/.test(navigator.platform || '') || /Macintosh|iPhone|iPad|iPod/.test(navigator.userAgent || '')) {
+        document.documentElement.dataset.apple = '';
+      }
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <!-- DM Sans is the app's typeface (web/docs/apple-music-dom.md, "Font"). -->
+    <!--
+      Apple platforms use the system SF Pro (the same type as Apple Music's app);
+      everything else uses Inter, the closest open face to SF Pro.
+    -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..800;1,9..40,400..800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,400..800;1,14..32,400..800&display=swap"
     />
   </head>
   <body>

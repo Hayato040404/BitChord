@@ -13,6 +13,14 @@ We replicate the live site.
 
 **Font.** Decided for BitChord: **DM Sans from Google Fonts** (weights 400/500/600/700/800 plus italics, `display=swap`) is used everywhere, in place of the SF Pro / Inter stack from §2.2. Apple's type *scale* (sizes, weights, line heights) is kept. DM Sans is a little wider than SF Pro Text, so single-line labels that are truncated (lockup titles, LCD title) keep `text-overflow: ellipsis`.
 
+> **Update 2026-12-27 (mobile UI pass).** The UI now uses the system **SF Pro**
+> on iPhone/iPad/Mac (`-apple-system`, so it matches Apple Music's own face)
+> and **Inter** everywhere else, instead of DM Sans. The type *scale* is
+> unchanged. The mobile chrome was also brought closer to Apple Music's iOS
+> app: five tabs (Home, New, Radio, Library, Search), a floating Liquid Glass
+> tab pill and mini player, a transparent scroll-aware top bar, and a large
+> Search title. See [`ui-refresh.md`](ui-refresh.md).
+
 ---
 
 ## 1. App shell

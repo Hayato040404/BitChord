@@ -53,3 +53,6 @@ AGENTS.md
 
 # Local research notes (not part of the app; keep claim/account details out of git)
 /research/
+
+# Screenshots and review artifacts from the UI pass
+/ui-review/

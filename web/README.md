@@ -9,7 +9,7 @@ The web player and its companion browser extension. The plan, and the decisions 
 | `shared/` | The page ↔ extension bridge contract and client, and the relay's core, used by both |
 | `functions/` | The Cloudflare Pages Function that serves the relay at `/api/*` |
 | `relay/` | A self-hosted Node relay for the same routes (`node relay/server.mjs`) |
-| `docs/` | `apple-music-dom.md` (the design measurements), `kira-notes.md` (how the reference YouTube web client plays), `youtube-playback.md`, `youtube-signin.md`, `portable-no-extension.md`, `deploy.md`, `queue-and-player.md`, `lyrics.md`, `spotify-and-discord.md` |
+| `docs/` | `apple-music-dom.md` (the design measurements), `ui-refresh.md` (the 2026-12-27 Apple Music UI pass), `kira-notes.md` (how the reference YouTube web client plays), `youtube-playback.md`, `youtube-signin.md`, `portable-no-extension.md`, `deploy.md`, `queue-and-player.md`, `lyrics.md`, `spotify-and-discord.md` |
 | `fixtures/` | Real captured responses for parser tests (see its README) |
 | `scripts/` | `capture-fixtures.mjs` |
 

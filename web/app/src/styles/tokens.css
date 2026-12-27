@@ -5,13 +5,16 @@
  * the report by name. Light first, then dark under prefers-color-scheme.
  *
  * Apple serves higher-contrast text alphas and a deeper key colour to browsers
- * without the system SF font. BitChord renders DM Sans everywhere, so those
- * variants are the ones used here (report §9).
+ * without the system SF font. BitChord uses SF Pro on Apple devices and Inter
+ * (as close to SF Pro as an open face gets) everywhere else, so those variants
+ * are the ones used here (report §9).
  */
 
 :root {
   /* ---- Type ------------------------------------------------------------ */
-  --font-family: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  /* Inter everywhere by default; Apple devices override this with SF Pro below
+     (Apple Music's own face). */
+  --font-family: 'Inter', 'Helvetica Neue', Arial, sans-serif;
 
   /* font: <weight> <size>/<line-height> (report §10) */
   --header-emphasized: 700 34px / 40px var(--font-family);
@@ -42,16 +45,24 @@
   --side-panel-width: 300px;
   --mobile-top-bar-height: 52px;
   --mini-player-height: 52px;
-  /* The phone's bottom chrome: the tab bar, and the mini player stacked on it. */
-  --mobile-tab-bar-height: 50px;
-  --mobile-mini-height: 54px;
-  /* What a page must clear at the bottom: the tab bar, the mini player when a
-   * track is loaded, and the home indicator's inset. */
+  /* The phone's bottom chrome, as Apple Music's floating Liquid Glass: a glass
+   * tab pill 10px off the bottom edge, and a glass mini player stacked 8px
+   * above it. Both are inset from the screen edge (--mobile-chrome-inset). */
+  --mobile-tab-bar-height: 58px;
+  --mobile-mini-height: 58px;
+  --mobile-chrome-gap: 8px;
+  --mobile-chrome-inset: 10px;
+  /* A shelf row bleeds 15px below its section for the hover shadows
+   * (-my-[15px]); the page must clear that as well as the chrome. */
+  --mobile-shelf-bleed: 15px;
+  /* What a page must clear at the bottom: the tab pill, the mini player when a
+   * track is loaded, the gaps, the home indicator's inset and the shelf bleed. */
   --mobile-bottom-chrome: calc(
-    var(--mobile-tab-bar-height) + env(safe-area-inset-bottom) + 4px
+    var(--mobile-tab-bar-height) + env(safe-area-inset-bottom) + var(--mobile-chrome-inset) + var(--mobile-chrome-gap) +
+      var(--mobile-shelf-bleed)
   );
   --mobile-bottom-chrome-with-player: calc(
-    var(--mobile-bottom-chrome) + var(--mobile-mini-height) + 4px
+    var(--mobile-bottom-chrome) + var(--mobile-mini-height) + var(--mobile-chrome-gap)
   );
 
   /* ---- Radii ------------------------------------------------------------- */
@@ -148,6 +159,11 @@
   /* Skeleton fill and shimmer highlight. */
   --skeleton-fill: #0000000f;
   --skeleton-shimmer: #ffffff99;
+}
+
+/* iPhone/iPad/Mac: the system SF Pro, exactly as Apple Music renders. */
+html[data-apple] {
+  --font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif;
 }
 
 @media (min-width: 1000px) {

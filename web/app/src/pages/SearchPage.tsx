@@ -156,6 +156,11 @@ export default function SearchPage() {
 
   return (
     <>
+      {/* On the phone Apple Music's Search tab opens with its large title above
+          the field; on desktop the field is the top of the page, as measured. */}
+      <div className="mx-(--body-gutter) pt-8 pb-1 md:hidden">
+        <h1 className="type-header-emphasized">Search</h1>
+      </div>
       {/*
         The sticky scope bar holding the field (report §6: 62px, padding 12px 0). Its glass sits on
         a layer behind it, not on the bar: an element with a backdrop-filter is a backdrop root, so

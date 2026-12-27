@@ -31,7 +31,7 @@ export interface LyricsPipSession {
   close: () => void;
 }
 
-const FONT = "'BitChord SF Pro Display', 'DM Sans', system-ui, sans-serif";
+const FONT = "'BitChord SF Pro Display', 'Inter', system-ui, sans-serif";
 const CANVAS_WIDTH = 720;
 const CANVAS_HEIGHT = 1280;
 const PAD = 56;

@@ -32,9 +32,24 @@ export function NewSkeleton() {
   );
 }
 
+export function RadioSkeleton() {
+  return (
+    <div aria-busy="true">
+      <PageHeader title="Radio" />
+      <div className="mx-(--body-gutter) mt-1">
+        <SkeletonBlock className="min-h-[210px] w-full md:min-h-[270px]" radius="var(--radius-artwork-large)" />
+      </div>
+      <ShelfSkeleton kind="square" />
+    </div>
+  );
+}
+
 export function SearchSkeleton() {
   return (
     <div aria-busy="true">
+      <div className="mx-(--body-gutter) pt-8 pb-1 md:hidden" aria-hidden="true">
+        <SkeletonLine lineHeight={40} fontSize={34} width={130} />
+      </div>
       <div className="flex justify-center px-(--body-gutter) py-3" aria-hidden="true">
         <SkeletonBlock width="min(492px, 100%)" height={38} radius="var(--radius-pill)" />
       </div>

@@ -11,6 +11,12 @@ Open it on the phone and (optionally) *Add to Home Screen*. The URL is a
 `workers.dev` deployment on the account that was claimed from the temporary
 preview account; it is not tied to any process on the Pi.
 
+> **UI pass (2026-12-27):** the mobile chrome now follows Apple Music's iOS
+> layout — five tabs (Home, New, Radio, Library, Search), a floating glass tab
+> pill and mini player, a transparent scroll-aware top bar, SF Pro on Apple
+> devices / Inter elsewhere, and a Radio tab with a featured station. Details
+> and measurements are in [`ui-refresh.md`](ui-refresh.md).
+
 ## Why this shape
 
 A phone cannot call YouTube Music from a web page directly: YouTube refuses a

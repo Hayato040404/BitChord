@@ -210,7 +210,7 @@
 
 /*
  * A type token from tokens.css (`type-body`), or a one-off `weight size/leading`
- * in DM Sans (`type-[700_19px/24px]`). Either way the `font` shorthand, as the
+ * in the app's face (`type-[700_19px/24px]`). Either way the `font` shorthand, as the
  * tokens are written.
  */
 @utility type-* {
@@ -289,7 +289,7 @@
 
 /*
  * The phone's lyric typeface (SF Pro Display, app/src/main/res/font), cut to
- * Latin, Greek and Cyrillic. Other scripts fall through to DM Sans and the
+ * Latin, Greek and Cyrillic. Other scripts fall through to Inter/SF and the
  * system fonts. Its own family name, so a copy installed on a Mac can't stand in.
  */
 @font-face {
@@ -332,6 +332,14 @@
     text-rendering: optimizeLegibility;
     /* Apple's player is an app, not a document: no rubber-band on the page. */
     overscroll-behavior: none;
+  }
+
+  /* SF Pro / Inter large titles need the slight tightening Apple Music has;
+     without it the headings read a size looser than the app's. */
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.012em;
   }
 
   #root {
